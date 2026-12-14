@@ -30,6 +30,8 @@ export interface Filings {
 
 export interface InvestigationData {
   brand: string;
+  /** Date of the last change to the facts in this file (YYYY-MM-DD). */
+  lastUpdated: string;
   tagline: string;
   lockedShops: number;
   operatorHandle: string;
@@ -43,6 +45,7 @@ export interface InvestigationData {
 
 export const DATA: InvestigationData = {
   brand: "Fakeboot",
+  lastUpdated: "2026-09-08",
   tagline: "The fake shoe shop investigation",
   lockedShops: 14,
   operatorHandle:
@@ -169,15 +172,26 @@ export const DATA: InvestigationData = {
     },
   ],
   notes: [
-    "Every fake site impersonates a real, independent US shoe-repair or tailor shop",
-    "At checkout, money is collected by separate outside websites — the cash registers — through PayPal",
-    "Everything here is built from public evidence; the real shops are victims, not suspects",
-    'The nickname "Fakeboot" is a play on Facebook — no connection to any real company',
+    "Every fake site impersonates a real, independent US shoe repair or tailor shop",
+    "At checkout, separate outside websites collect the money through PayPal. This site calls them cash registers",
+    "Everything here is built from public evidence, and the real shops are victims, not suspects",
+    'The nickname "Fakeboot" is a play on Facebook and has no connection to any real company',
   ],
 };
 
+export type FilingStatus = "filed" | "partial" | "blocked" | "hold";
+
+/** Read the status word at the start of a filings entry. */
+export function classifyFiling(text: string): FilingStatus {
+  const lower = text.toLowerCase();
+  if (lower.startsWith("reported") || lower.startsWith("submitted")) return "filed";
+  if (lower.startsWith("blocked")) return "blocked";
+  if (lower.startsWith("on hold") || lower.startsWith("hold")) return "hold";
+  return "partial";
+}
+
 export function filingsSubmittedCount(filings: Filings): number {
-  return Object.values(filings).filter((v) => v.toLowerCase().startsWith("submitted")).length;
+  return Object.values(filings).filter((v) => classifyFiling(v) === "filed").length;
 }
 
 export function shopsByPayment(

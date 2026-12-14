@@ -2,78 +2,270 @@ import "vis-network/styles/vis-network.min.css";
 import "./style.css";
 import {
   DATA,
+  classifyFiling,
+  filingsSubmittedCount,
   shopsByPayment,
+  type FilingStatus,
+  type Filings,
   type ShopPayment,
 } from "./data";
-import { buildNetworkGraph, type GraphNodeMeta } from "./graph";
+import {
+  caveats,
+  heroCopy,
+  primerSteps,
+  sectionCopy,
+  storySteps,
+  tagline,
+} from "./content";
+import { buildNetworkGraph, type GraphNodeMeta, type NodeKind } from "./graph";
+import { icon, type IconName } from "./icons";
+import { KIND_COLORS } from "./theme";
 
 let graphApi: ReturnType<typeof buildNetworkGraph> | null = null;
+let lastFocus: HTMLElement | null = null;
+
+const NAV: Array<{ id: keyof typeof sectionCopy; label: string }> = [
+  { id: "graph", label: "Network" },
+  { id: "shops", label: "Shops" },
+  { id: "money", label: "Money" },
+  { id: "maps", label: "Maps" },
+  { id: "filings", label: "Reports" },
+  { id: "story", label: "Anatomy" },
+  { id: "method", label: "Method" },
+];
+
+const FILING_ROWS: Array<{ key: keyof Filings; name: string; what: string }> = [
+  { key: "namecheap", name: "Namecheap", what: "Domain registrar" },
+  { key: "ftc", name: "FTC", what: "US consumer protection" },
+  { key: "googleAds", name: "Google Ads", what: "Ad platform" },
+  { key: "maps", name: "Google Maps", what: "Listing corrections" },
+  { key: "cloudflare", name: "Cloudflare", what: "Hosting and site security" },
+  { key: "paypal", name: "PayPal", what: "Payment processor" },
+  { key: "ic3", name: "FBI IC3", what: "Internet crime complaints" },
+  { key: "hkExtracts", name: "Hong Kong company records", what: "Company registry" },
+];
+
+const FILING_META: Record<FilingStatus, { label: string; icon: IconName }> = {
+  filed: { label: "Filed", icon: "checkCircle" },
+  partial: { label: "Partly filed", icon: "paperPlane" },
+  blocked: { label: "Blocked", icon: "xCircle" },
+  hold: { label: "On hold", icon: "pauseCircle" },
+};
+
+const KIND_LABELS: Record<NodeKind, string> = {
+  shop: "Fake shop (stolen identity)",
+  payment: "Cash register (takes the money)",
+  operator: "WordPress username",
+  registrar: "Where the domains were bought",
+};
 
 function init() {
+  renderNav();
   renderHero();
+  renderPrimer();
+  renderTagline();
+  renderSectionHeads();
   initGraph();
   renderShopExplorer();
   renderMoneyFlow();
   renderMaps();
   renderFilings();
   renderStory();
-  renderFooter();
+  renderMethod();
   initDrawer();
-  initScrollReveal();
+  initReveal();
   initKeyboard();
   handleDeepLink();
   window.addEventListener("hashchange", handleDeepLink);
 }
 
-function renderHero() {
+/* ---------- Navigation ---------- */
 
-  const counters = document.getElementById("hero-counters");
-  if (!counters) return;
+function renderNav() {
+  const links = document.getElementById("nav-links");
+  const overlayLinks = document.getElementById("nav-overlay-links");
+  const toggle = document.getElementById("nav-toggle");
+  const overlay = document.getElementById("nav-overlay");
+  if (!links || !overlayLinks || !toggle || !overlay) return;
 
-  counters.innerHTML = `
-    <div class="counter-card" data-reveal>
-      <div class="counter-value" data-count="${DATA.lockedShops}">0</div>
-      <div class="counter-label">Fake shops confirmed</div>
-    </div>
-    <div class="counter-card" data-reveal>
-      <div class="counter-value" data-count="${DATA.payments.length}">0</div>
-      <div class="counter-label">Cash registers taking the money</div>
-    </div>
-  `;
+  const html = NAV.map((n) => `<a href="#${n.id}" data-nav="${n.id}">${n.label}</a>`).join("");
+  links.innerHTML = html;
+  overlayLinks.innerHTML = NAV.map(
+    (n, i) => `<a href="#${n.id}" data-nav="${n.id}" style="--i:${i}">${n.label}</a>`,
+  ).join("");
 
-  animateCounters();
-}
+  const setOpen = (open: boolean) => {
+    document.body.classList.toggle("menu-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    overlay.setAttribute("aria-hidden", String(!open));
+  };
+  toggle.addEventListener("click", () =>
+    setOpen(!document.body.classList.contains("menu-open")),
+  );
+  overlayLinks.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest("a")) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setOpen(false);
+  });
 
-function animateCounters() {
+  // Mark the section currently in view.
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const el = entry.target.querySelector(".counter-value") as HTMLElement;
-        if (!el || el.dataset.animated) continue;
-        el.dataset.animated = "true";
-        const target = Number(el.dataset.count ?? 0);
-        const duration = 1200;
-        const start = performance.now();
-        const tick = (now: number) => {
-          const t = Math.min((now - start) / duration, 1);
-          const eased = 1 - Math.pow(1 - t, 3);
-          el.textContent = String(Math.round(target * eased));
-          if (t < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-        observer.unobserve(entry.target);
+        const id = entry.target.id;
+        document.querySelectorAll<HTMLAnchorElement>("[data-nav]").forEach((a) => {
+          const current = a.dataset.nav === id;
+          a.classList.toggle("current", current);
+          if (current) a.setAttribute("aria-current", "location");
+          else a.removeAttribute("aria-current");
+        });
       }
     },
-    { threshold: 0.5 },
+    { rootMargin: "-45% 0px -50% 0px" },
   );
-
-  document.querySelectorAll(".counter-card").forEach((c) => observer.observe(c));
+  NAV.forEach((n) => {
+    const el = document.getElementById(n.id);
+    if (el) observer.observe(el);
+  });
 }
+
+/* ---------- Hero, primer, tagline ---------- */
+
+function renderHero() {
+  const c = heroCopy(DATA);
+  setText("hero-eyebrow", c.eyebrow);
+  setHtml(
+    "hero-title",
+    c.headline.map((line) => `<span class="line">${escapeHtml(line)}</span>`).join(" "),
+  );
+  setText("hero-sub", c.sub);
+  setHtml("hero-cta", `${escapeHtml(c.cta)}${icon("arrowRight")}`);
+  setHtml(
+    "hero-updated",
+    `Facts last updated <time datetime="${escapeAttr(DATA.lastUpdated)}">${formatDate(DATA.lastUpdated)}</time>`,
+  );
+  setText("hero-byline", c.byline);
+
+  const stats: Array<[number, string]> = [
+    [DATA.lockedShops, "fake storefronts confirmed"],
+    [DATA.payments.length, "cash registers taking the money"],
+    [filingsSubmittedCount(DATA.filings), "reports on file with platforms and agencies"],
+  ];
+  setHtml(
+    "hero-stats",
+    stats
+      .map(
+        ([n, label]) => `
+      <div class="stat">
+        <dt>${escapeHtml(label)}</dt>
+        <dd>${n}</dd>
+      </div>`,
+      )
+      .join(""),
+  );
+}
+
+function renderPrimer() {
+  const icons: IconName[] = ["storefront", "mapPin", "cashRegister"];
+  setHtml(
+    "primer-steps",
+    primerSteps(DATA)
+      .map(
+        (s, i) => `
+      <li class="primer-step reveal" style="--i:${i}">
+        <div class="primer-top">
+          <span class="primer-icon">${icon(icons[i] ?? "storefront")}</span>
+          <span class="primer-num">Step ${i + 1}</span>
+        </div>
+        <h3>${escapeHtml(s.title)}</h3>
+        <p>${escapeHtml(s.body)}</p>
+      </li>`,
+      )
+      .join(""),
+  );
+}
+
+/** Large statement whose words light up one by one as it scrolls into view. */
+function renderTagline() {
+  const el = document.getElementById("tagline");
+  if (!el) return;
+  let index = 0;
+  el.innerHTML = tagline
+    .map(
+      (line) =>
+        `<span class="line">${line
+          .split(" ")
+          .map((w) => `<span class="word" style="--w:${index++}">${escapeHtml(w)}</span>`)
+          .join(" ")}</span>`,
+    )
+    .join(" ");
+
+  const words = [...el.querySelectorAll<HTMLElement>(".word")];
+  if (prefersReducedMotion()) {
+    words.forEach((w) => w.classList.add("lit"));
+    return;
+  }
+
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight;
+    // Progress runs from 0 when the block's top reaches 85% of the viewport
+    // to 1 when its bottom reaches 45%.
+    const start = vh * 0.85;
+    const end = vh * 0.45;
+    const total = start - end + rect.height;
+    const progress = Math.min(Math.max((start - rect.top) / total, 0), 1);
+    const litCount = Math.round(progress * words.length);
+    words.forEach((w, i) => w.classList.toggle("lit", i < litCount));
+  };
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  update();
+}
+
+function renderSectionHeads() {
+  document.querySelectorAll<HTMLElement>("[data-section]").forEach((head) => {
+    const key = head.dataset.section as keyof typeof sectionCopy;
+    const copy = sectionCopy[key];
+    if (!copy) return;
+    const num = NAV.findIndex((n) => n.id === key) + 1;
+    head.classList.add("reveal");
+    head.innerHTML = `
+      <p class="eyebrow"><span class="eyebrow-num">${String(num).padStart(2, "0")}</span>${escapeHtml(copy.label)}</p>
+      <h2>${escapeHtml(copy.title)}</h2>
+      <p class="section-desc">${escapeHtml(copy.desc)}</p>`;
+  });
+}
+
+/* ---------- Graph ---------- */
 
 function initGraph() {
   const container = document.getElementById("network-graph");
   if (!container) return;
+
+  setHtml(
+    "graph-legend",
+    (Object.keys(KIND_LABELS) as NodeKind[])
+      .map(
+        (k) =>
+          `<li><span class="dot" style="background:${KIND_COLORS[k]}"></span>${escapeHtml(KIND_LABELS[k])}</li>`,
+      )
+      .join("") +
+      `<li><span class="line-swatch" style="background:${KIND_COLORS.payment}"></span>Money trail</li>`,
+  );
+  setHtml("zoom-in", icon("plus"));
+  setHtml("zoom-out", icon("minus"));
+  setHtml("zoom-fit", icon("cornersOut"));
 
   graphApi = buildNetworkGraph(container, DATA, openDrawerFromMeta);
 
@@ -81,261 +273,253 @@ function initGraph() {
     const scale = graphApi?.network.getScale() ?? 1;
     graphApi?.network.moveTo({ scale: scale * 1.25, animation: true });
   });
-
   document.getElementById("zoom-out")?.addEventListener("click", () => {
     const scale = graphApi?.network.getScale() ?? 1;
     graphApi?.network.moveTo({ scale: scale * 0.8, animation: true });
   });
-
   document.getElementById("zoom-fit")?.addEventListener("click", () => {
     graphApi?.network.fit({ animation: true });
   });
 }
 
+/* ---------- Shop explorer ---------- */
+
 function renderShopExplorer() {
   const grid = document.getElementById("shop-grid");
-  const search = document.getElementById("shop-search") as HTMLInputElement;
+  const search = document.getElementById("shop-search") as HTMLInputElement | null;
   const chips = document.getElementById("filter-chips");
-  if (!grid || !search || !chips) return;
+  const count = document.getElementById("result-count");
+  if (!grid || !search || !chips || !count) return;
+
+  setHtml("search-icon", icon("magnifier"));
 
   const payments = [...new Set(DATA.shopToPayment.map((s) => s.payment))].sort();
-
-  chips.innerHTML = `<button class="chip active" data-filter="all">All</button>${payments
-    .map((p) => `<button class="chip" data-filter="${escapeAttr(p)}">${escapeHtml(p)}</button>`)
+  chips.innerHTML = `<button type="button" class="chip" aria-pressed="true" data-filter="all">All</button>${payments
+    .map(
+      (p) =>
+        `<button type="button" class="chip" aria-pressed="false" data-filter="${escapeAttr(p)}">${escapeHtml(p)}</button>`,
+    )
     .join("")}`;
 
-  grid.innerHTML = DATA.shopToPayment
-    .map(
-      (shop, i) => `
-    <article class="shop-card" tabindex="0" role="button"
+  grid.innerHTML =
+    DATA.shopToPayment
+      .map(
+        (shop) => `
+    <button type="button" class="shop-card reveal"
       data-shop="${escapeAttr(shop.domain)}"
       data-payment="${escapeAttr(shop.payment)}"
-      data-name="${escapeAttr(shop.shop.toLowerCase())}"
-      style="animation-delay: ${i * 40}ms">
-      <div class="shop-card-name">${escapeHtml(shop.shop)}</div>
-      <div class="shop-card-domain">${escapeHtml(shop.domain)}</div>
-      <div class="shop-card-arrow">
-        <span>checkout →</span>
-        <span class="payment-name">${escapeHtml(shop.payment)}</span>
-      </div>
-    </article>`,
-    )
-    .join("");
+      data-name="${escapeAttr(shop.shop.toLowerCase())}">
+      <span class="shop-name">${escapeHtml(shop.shop)}</span>
+      <span class="shop-domain">${escapeHtml(shop.domain)}</span>
+      <span class="shop-pay">
+        <span class="shop-pay-label">Checkout goes to</span>
+        <span class="shop-pay-name"><span class="dot" style="background:${KIND_COLORS.payment}"></span>${escapeHtml(shop.payment)}</span>
+      </span>
+    </button>`,
+      )
+      .join("") +
+    `<div class="empty-state" hidden>
+      <p class="empty-title">No shop matches that search.</p>
+      <p>Try part of a shop name or a domain, or clear the filters.</p>
+      <button type="button" class="btn btn-secondary" data-clear>Clear filters</button>
+    </div>`;
 
   let activeFilter = "all";
+  const total = DATA.shopToPayment.length;
+  const empty = grid.querySelector<HTMLElement>(".empty-state");
 
-  const applyFilters = () => {
+  const apply = () => {
     const q = search.value.trim().toLowerCase();
     let visible = 0;
-    grid.querySelectorAll(".shop-card").forEach((card) => {
-      const el = card as HTMLElement;
-      const matchPayment =
-        activeFilter === "all" || el.dataset.payment === activeFilter;
-      const matchSearch =
-        !q ||
-        (el.dataset.name?.includes(q) ?? false) ||
-        (el.dataset.shop?.includes(q) ?? false);
-      const show = matchPayment && matchSearch;
-      el.classList.toggle("hidden", !show);
+    grid.querySelectorAll<HTMLElement>(".shop-card").forEach((el) => {
+      const show =
+        (activeFilter === "all" || el.dataset.payment === activeFilter) &&
+        (!q || (el.dataset.name ?? "").includes(q) || (el.dataset.shop ?? "").includes(q));
+      el.hidden = !show;
       if (show) visible++;
     });
-
-    let empty = grid.querySelector(".empty-state");
-    if (visible === 0) {
-      if (!empty) {
-        empty = document.createElement("div");
-        empty.className = "empty-state";
-        empty.textContent = "No shops match your filters.";
-        grid.appendChild(empty);
-      }
-    } else {
-      empty?.remove();
-    }
+    if (empty) empty.hidden = visible !== 0;
+    count.textContent =
+      visible === total ? `Showing all ${total} shops` : `Showing ${visible} of ${total} shops`;
   };
 
-  search.addEventListener("input", applyFilters);
+  const setFilter = (value: string) => {
+    activeFilter = value;
+    chips.querySelectorAll<HTMLButtonElement>(".chip").forEach((c) =>
+      c.setAttribute("aria-pressed", String(c.dataset.filter === value)),
+    );
+    apply();
+  };
 
+  search.addEventListener("input", apply);
   chips.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest(".chip") as HTMLButtonElement;
-    if (!btn) return;
-    chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-    btn.classList.add("active");
-    activeFilter = btn.dataset.filter ?? "all";
-    applyFilters();
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".chip");
+    if (btn) setFilter(btn.dataset.filter ?? "all");
   });
-
   grid.addEventListener("click", (e) => {
-    const card = (e.target as HTMLElement).closest(".shop-card") as HTMLElement;
-    if (!card) return;
-    focusShop(card.dataset.shop ?? "");
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-clear]")) {
+      search.value = "";
+      setFilter("all");
+      search.focus();
+      return;
+    }
+    const card = target.closest<HTMLElement>(".shop-card");
+    if (card) focusShop(card.dataset.shop ?? "", card);
   });
-
-  grid.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    const card = (e.target as HTMLElement).closest(".shop-card") as HTMLElement;
-    if (!card) return;
-    e.preventDefault();
-    focusShop(card.dataset.shop ?? "");
-  });
+  apply();
 }
+
+/* ---------- Money flow ---------- */
 
 function renderMoneyFlow() {
   const container = document.getElementById("money-flow");
   if (!container) return;
 
-  const grouped = shopsByPayment(DATA.shopToPayment);
-  const sorted = [...grouped.entries()].sort((a, b) => b[1].length - a[1].length);
+  const grouped = [...shopsByPayment(DATA.shopToPayment).entries()].sort(
+    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
+  );
+  const max = Math.max(...grouped.map(([, s]) => s.length));
 
-  container.innerHTML = sorted
+  container.innerHTML = grouped
     .map(([payment, shops]) => {
       const host = DATA.payments.find((p) => p.label === payment);
+      const pct = Math.round((shops.length / max) * 100);
       return `
-      <div class="money-host reveal">
-        <div class="money-host-header">
-          <div class="money-host-name">${escapeHtml(payment)}</div>
-          <div class="money-host-domain">${escapeHtml(host?.domain ?? "")}</div>
-          <div class="money-host-count">${shops.length} fake shop${shops.length === 1 ? "" : "s"} send their checkout here</div>
+      <article class="money-row reveal">
+        <div class="money-head">
+          <span class="money-icon">${icon("cashRegister")}</span>
+          <div>
+            <h3 class="money-name">${escapeHtml(payment)}</h3>
+            <p class="money-domain">${escapeHtml(host?.domain ?? "")}</p>
+          </div>
+          <p class="money-count"><strong>${shops.length}</strong> fake shop${shops.length === 1 ? "" : "s"}</p>
         </div>
-        <ul class="money-shop-list">
+        <div class="money-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <ul class="money-shops">
           ${shops
             .map(
-              (s) => `
-            <li>
-              <span>${escapeHtml(s.shop)}</span>
-              <span class="domain">${escapeHtml(s.domain)}</span>
-            </li>`,
+              (s) =>
+                `<li><button type="button" class="link-btn" data-shop="${escapeAttr(s.domain)}">${escapeHtml(s.shop)}</button></li>`,
             )
             .join("")}
         </ul>
-      </div>`;
+      </article>`;
     })
     .join("");
+
+  container.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-shop]");
+    if (btn) focusShop(btn.dataset.shop ?? "", btn);
+  });
 }
+
+/* ---------- Maps ---------- */
 
 function renderMaps() {
-  const container = document.getElementById("maps-grid");
-  if (!container) return;
-
-  container.innerHTML = DATA.mapsContamination
-    .map(
-      (hit) => `
-    <div class="maps-card reveal">
-      <div class="maps-id">${escapeHtml(hit.id)}</div>
-      <div class="maps-listing">${escapeHtml(hit.listing)}</div>
-      <div class="maps-fake">Fake site planted here: ${escapeHtml(hit.fake)}</div>
-      <span class="status-badge submitted">Correction filed ${escapeHtml(hit.mapsEdit)}</span>
-    </div>`,
-    )
-    .join("");
+  setHtml(
+    "maps-grid",
+    DATA.mapsContamination
+      .map(
+        (hit) => `
+    <article class="panel maps-card reveal">
+      <p class="mono-tag">${escapeHtml(hit.id)}</p>
+      <h3 class="maps-listing">${icon("mapPin")}<span>${escapeHtml(hit.listing)}</span></h3>
+      <dl class="kv">
+        <div><dt>Fake site planted on the listing</dt><dd class="mono">${escapeHtml(hit.fake)}</dd></div>
+        <div><dt>Correction request</dt><dd><span class="pill filed">${icon("checkCircle")}${escapeHtml(capitalize(hit.mapsEdit))}</span></dd></div>
+      </dl>
+    </article>`,
+      )
+      .join(""),
+  );
+  setText("maps-note", sectionCopy.maps.note);
 }
+
+/* ---------- Filings ---------- */
 
 function renderFilings() {
-  const board = document.getElementById("filings-board");
-  if (!board) return;
+  const rows = FILING_ROWS.map((r) => {
+    const raw = DATA.filings[r.key];
+    return { ...r, status: classifyFiling(raw), detail: filingDetail(raw) };
+  });
 
-  const entries: Array<[string, string, "submitted" | "blocked" | "hold" | "partial"]> = [
-    ["Namecheap (domain seller)", DATA.filings.namecheap, classifyStatus(DATA.filings.namecheap)],
-    ["FTC (US consumer protection)", DATA.filings.ftc, classifyStatus(DATA.filings.ftc)],
-    ["Google Ads", DATA.filings.googleAds, classifyStatus(DATA.filings.googleAds)],
-    ["Google Maps", DATA.filings.maps, classifyStatus(DATA.filings.maps)],
-    ["Cloudflare (site security)", DATA.filings.cloudflare, classifyStatus(DATA.filings.cloudflare)],
-    ["PayPal", DATA.filings.paypal, classifyStatus(DATA.filings.paypal)],
-    ["FBI's IC3 cybercrime unit", DATA.filings.ic3, classifyStatus(DATA.filings.ic3)],
-    ["Hong Kong company records", DATA.filings.hkExtracts, classifyStatus(DATA.filings.hkExtracts)],
-  ];
+  const counts = new Map<FilingStatus, number>();
+  rows.forEach((r) => counts.set(r.status, (counts.get(r.status) ?? 0) + 1));
+  setHtml(
+    "filings-summary",
+    (Object.keys(FILING_META) as FilingStatus[])
+      .filter((s) => counts.get(s))
+      .map(
+        (s) =>
+          `<span class="pill ${s}">${icon(FILING_META[s].icon)}${counts.get(s)} ${FILING_META[s].label.toLowerCase()}</span>`,
+      )
+      .join(""),
+  );
 
-  board.innerHTML = entries
-    .map(
-      ([name, status, kind]) => `
-    <div class="filing-card ${kind} reveal">
-      <span class="filing-icon">${filingIcon(kind)}</span>
-      <div class="filing-name">${escapeHtml(name)}</div>
-      <div class="filing-status">${escapeHtml(status)}</div>
-    </div>`,
-    )
-    .join("");
+  setHtml(
+    "filings-board",
+    `<table>
+      <caption class="visually-hidden">Where this operation has been reported, and the status of each report</caption>
+      <thead><tr><th scope="col">Reported to</th><th scope="col">Status</th><th scope="col">Detail</th></tr></thead>
+      <tbody>
+      ${rows
+        .map(
+          (r) => `
+        <tr>
+          <th scope="row"><span class="filing-name">${escapeHtml(r.name)}</span><span class="filing-what">${escapeHtml(r.what)}</span></th>
+          <td><span class="pill ${r.status}">${icon(FILING_META[r.status].icon)}${FILING_META[r.status].label}</span></td>
+          <td class="filing-detail">${escapeHtml(r.detail)}</td>
+        </tr>`,
+        )
+        .join("")}
+      </tbody>
+    </table>`,
+  );
 }
 
-function classifyStatus(
-  text: string,
-): "submitted" | "blocked" | "hold" | "partial" {
-  const lower = text.toLowerCase();
-  if (lower.startsWith("submitted")) return "submitted";
-  if (lower.startsWith("blocked")) return "blocked";
-  if (lower.startsWith("hold")) return "hold";
-  return "partial";
+/** Drop the leading status word ("reported —", "blocked —") from a filings entry. */
+function filingDetail(text: string): string {
+  const parts = text.split(/\s+[—–-]\s+/);
+  const detail = parts.length > 1 ? parts.slice(1).join(", ") : text;
+  return capitalize(detail);
 }
 
-function filingIcon(kind: "submitted" | "blocked" | "hold" | "partial"): string {
-  switch (kind) {
-    case "submitted":
-      return "✓";
-    case "blocked":
-      return "✕";
-    case "hold":
-      return "⏸";
-    case "partial":
-      return "◐";
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
+/* ---------- Story and method ---------- */
 
 function renderStory() {
-  const timeline = document.getElementById("story-timeline");
-  if (!timeline) return;
-
-  const steps = [
-    {
-      title: "Steal a shop's identity",
-      body: `The operators pick a real, beloved local shoe-repair shop — one with years of good reviews — and build a copy of its website. Same name, same street address, same logo style. To a customer, it's indistinguishable from the real thing. ${DATA.lockedShops} of these clones have been confirmed so far.`,
-    },
-    {
-      title: "Register the fakes in a factory run",
-      body: `The fake domains weren't bought one at a time. A batch of them was registered through ${DATA.registrar} within roughly forty seconds of each other — the signature of automation, not a coincidence. More batches followed until the confirmed count hit fourteen.`,
-    },
-    {
-      title: "Let Google deliver the customers",
-      body: "The cruelest step: the fake website's address gets written into the real shop's Google Maps listing. Now anyone who searches for the actual cobbler gets handed the impostor on a plate. The real shop has no idea this is happening — until the angry calls start about orders it never took.",
-    },
-    {
-      title: "Send checkout somewhere else",
-      body: `When you click buy, the payment form doesn't belong to the fake shop. It loads from one of ${DATA.payments.length} separate outside websites — the cash registers. The shop name is just a costume; the register is where money actually changes hands, through PayPal accounts connected to those registers.`,
-    },
-    {
-      title: "Rotate the register, keep the scam",
-      body: 'When a cash register gets reported or scrutinized, the operators don\'t shut down — they swap. One fake shop moved its checkout to a brand-new register in a single day. The storefront stays up, the till changes, and customers never notice.',
-    },
-    {
-      title: "The fingerprints they left behind",
-      body: `Every fake site runs the same WordPress software under the same admin handle, "${DATA.operatorHandle.split(" ")[0]}". Six of the eight live cash registers publish the same Hong Kong office address. A software handle isn't a person's name, and a shared office building isn't proof of ownership on its own — but the pattern, taken together, points at one operation.`,
-    },
-    {
-      title: "The fight so far",
-      body: "Reports are in with the domain registrar, the FTC, and Google Ads. Four fake storefronts have already been taken offline at the registrar level. The cash registers are a harder fight — they're separate businesses in another jurisdiction, and some reporting channels require phone verification or logins I don't have. This investigation stays open.",
-    },
-  ];
-
-  timeline.innerHTML = steps
-    .map(
-      (s) => `
-    <div class="story-step">
-      <h3>${escapeHtml(s.title)}</h3>
-      <p>${escapeHtml(s.body)}</p>
-    </div>`,
-    )
-    .join("");
+  setHtml(
+    "story-timeline",
+    storySteps(DATA)
+      .map(
+        (s, i) => `
+    <li class="timeline-step reveal">
+      <span class="timeline-num" aria-hidden="true">${i + 1}</span>
+      <div>
+        <h3>${escapeHtml(s.title)}</h3>
+        <p>${escapeHtml(s.body)}</p>
+      </div>
+    </li>`,
+      )
+      .join(""),
+  );
 }
 
-function renderFooter() {
-  const notes = document.getElementById("footer-notes");
-  if (!notes) return;
-  notes.innerHTML = DATA.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("");
+function renderMethod() {
+  setHtml(
+    "method-notes",
+    DATA.notes.map((n) => `<li>${icon("sealCheck")}<span>${escapeHtml(n)}.</span></li>`).join(""),
+  );
+  setHtml(
+    "method-caveats",
+    caveats.map((n) => `<li>${icon("warning")}<span>${escapeHtml(n)}</span></li>`).join(""),
+  );
 }
+
+/* ---------- Drawer ---------- */
 
 function initDrawer() {
+  setHtml("drawer-close", icon("close"));
   document.getElementById("drawer-close")?.addEventListener("click", closeDrawer);
   document.getElementById("drawer-overlay")?.addEventListener("click", closeDrawer);
 }
@@ -354,160 +538,145 @@ function openDrawer(meta: GraphNodeMeta) {
   const body = document.getElementById("drawer-content");
   if (!overlay || !drawer || !body) return;
 
+  if (!drawer.classList.contains("open")) {
+    lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
   body.innerHTML = drawerHtml(meta);
   overlay.classList.add("open");
   drawer.classList.add("open");
   drawer.setAttribute("aria-hidden", "false");
   document.body.classList.add("drawer-open");
+  document.getElementById("drawer-close")?.focus({ preventScroll: true });
 }
 
 function closeDrawer() {
-  document.getElementById("drawer-overlay")?.classList.remove("open");
   const drawer = document.getElementById("detail-drawer");
-  drawer?.classList.remove("open");
-  drawer?.setAttribute("aria-hidden", "true");
+  if (!drawer?.classList.contains("open")) return;
+  document.getElementById("drawer-overlay")?.classList.remove("open");
+  drawer.classList.remove("open");
+  drawer.setAttribute("aria-hidden", "true");
   document.body.classList.remove("drawer-open");
   if (location.hash.startsWith("#shop=")) {
     history.replaceState(null, "", location.pathname + location.search);
   }
+  lastFocus?.focus({ preventScroll: true });
+  lastFocus = null;
 }
 
-function drawerHtml(meta: GraphNodeMeta): string {
-  const disclaimer =
-    '<div class="drawer-disclaimer">Independently investigated by Paul Romeo. The real shops are victims of this scheme, not part of it.</div>';
+function field(label: string, value: string, mono = false): string {
+  return `<div><dt>${escapeHtml(label)}</dt><dd${mono ? ' class="mono"' : ""}>${value}</dd></div>`;
+}
 
+function drawerHead(kind: NodeKind, kindLabel: string, title: string): string {
+  return `
+    <span class="kind-tag" style="--kind:${KIND_COLORS[kind]}"><span class="dot"></span>${escapeHtml(kindLabel)}</span>
+    <h2 class="drawer-title">${escapeHtml(title)}</h2>`;
+}
+
+const DRAWER_NOTE =
+  '<p class="drawer-note">Independently investigated by Paul Romeo. The real shops are victims of this scheme, not part of it.</p>';
+
+function drawerHtml(meta: GraphNodeMeta): string {
   switch (meta.kind) {
     case "operator":
       return `
-        <span class="drawer-kind operator">Operator handle</span>
-        <h2 class="drawer-title">viethoa24</h2>
-        <div class="drawer-field">
-          <div class="drawer-field-label">What this is</div>
-          <div class="drawer-field-value">A software username found in the admin tools of every fake site</div>
-        </div>
-        <div class="drawer-field">
-          <div class="drawer-field-label">Connections</div>
-          <div class="drawer-field-value">Appears on all ${DATA.lockedShops} fake storefronts</div>
-        </div>
-        <div class="drawer-field">
-          <div class="drawer-field-label">Important caveat</div>
-          <div class="drawer-field-value">This is a username string, not a person's name — no individual has been identified</div>
-        </div>
-        ${disclaimer}`;
+        ${drawerHead("operator", "WordPress username", meta.label)}
+        <dl class="kv">
+          ${field("What this is", "A username found in the WordPress admin of the fake sites")}
+          ${field("Connections", `Linked to all ${DATA.lockedShops} fake storefronts on this map`)}
+          ${field("Important caveat", "This is a username, not a person's name. No individual has been identified.")}
+        </dl>
+        ${DRAWER_NOTE}`;
 
     case "registrar":
       return `
-        <span class="drawer-kind registrar">Registrar</span>
-        <h2 class="drawer-title">${escapeHtml(DATA.registrar)}</h2>
-        <div class="drawer-field">
-          <div class="drawer-field-label">What this is</div>
-          <div class="drawer-field-value">The company the operators used to buy their fake website addresses</div>
-        </div>
-        <div class="drawer-field">
-          <div class="drawer-field-label">Filing status</div>
-          <div class="drawer-field-value">${escapeHtml(DATA.filings.namecheap)}</div>
-        </div>
-        ${disclaimer}`;
+        ${drawerHead("registrar", "Registrar", DATA.registrar)}
+        <dl class="kv">
+          ${field("What this is", "The company the operators used to buy the fake website addresses")}
+          ${field("Report status", escapeHtml(filingDetail(DATA.filings.namecheap)))}
+        </dl>
+        ${DRAWER_NOTE}`;
 
     case "shop":
-      if (!meta.shop) return "";
-      return shopDrawerHtml(meta.shop);
+      return meta.shop ? shopDrawerHtml(meta.shop) : "";
 
-    case "payment":
+    case "payment": {
+      const shops = DATA.shopToPayment.filter((s) => s.payment === meta.paymentLabel);
       return `
-        <span class="drawer-kind payment">Cash register</span>
-        <h2 class="drawer-title">${escapeHtml(meta.label)}</h2>
-        <div class="drawer-field">
-          <div class="drawer-field-label">Domain</div>
-          <div class="drawer-field-value">${escapeHtml(meta.domain ?? "")}</div>
-        </div>
-        <div class="drawer-field">
-          <div class="drawer-field-label">What this is</div>
-          <div class="drawer-field-value">An outside website where the fake shops' checkout payments actually load — not a shop, just the till</div>
-        </div>
-        <div class="drawer-field">
-          <div class="drawer-field-label">Fake shops feeding it</div>
-          <div class="drawer-field-value">${DATA.shopToPayment
-            .filter((s) => s.payment === meta.paymentLabel)
-            .map((s) => escapeHtml(s.shop))
-            .join("<br>")}</div>
-        </div>
-        ${disclaimer}`;
+        ${drawerHead("payment", "Cash register", meta.label)}
+        <dl class="kv">
+          ${field("Domain", escapeHtml(meta.domain ?? ""), true)}
+          ${field("What this is", "An outside website where the fake shops' checkout payments load. Not a shop, just the till.")}
+          ${field(
+            `Fake shops feeding it (${shops.length})`,
+            `<ul class="plain-list">${shops.map((s) => `<li>${escapeHtml(s.shop)}</li>`).join("")}</ul>`,
+          )}
+        </dl>
+        ${DRAWER_NOTE}`;
+    }
 
     default: {
-      const _exhaustive: never = meta.kind;
-      return _exhaustive;
+      const exhaustive: never = meta.kind;
+      return exhaustive;
     }
   }
 }
 
 function shopDrawerHtml(shop: ShopPayment): string {
   return `
-    <span class="drawer-kind shop">Fake storefront</span>
-    <h2 class="drawer-title">${escapeHtml(shop.shop)}</h2>
-    <div class="drawer-field">
-      <div class="drawer-field-label">Domain</div>
-      <div class="drawer-field-value">${escapeHtml(shop.domain)}</div>
-    </div>
-    <div class="drawer-field">
-      <div class="drawer-field-label">Whose identity it stole</div>
-      <div class="drawer-field-value">${escapeHtml(shop.shop)} — a real local business</div>
-    </div>
-    <div class="drawer-field">
-      <div class="drawer-field-label">Where checkout money goes</div>
-      <div class="drawer-field-value">${escapeHtml(shop.payment)} (${escapeHtml(shop.paymentDomain)})</div>
-    </div>
-    <div class="drawer-field">
-      <div class="drawer-field-label">Operator's software handle</div>
-      <div class="drawer-field-value">viethoa24 — a username, not a proven name</div>
-    </div>
-    <div class="drawer-field">
-      <div class="drawer-field-label">Registrar</div>
-      <div class="drawer-field-value">${escapeHtml(DATA.registrar)}</div>
-    </div>
-    <div class="drawer-disclaimer">Independently investigated by Paul Romeo. The real shops are victims of this scheme, not part of it.</div>`;
+    ${drawerHead("shop", "Fake storefront", shop.shop)}
+    <dl class="kv">
+      ${field("Fake domain", escapeHtml(shop.domain), true)}
+      ${field("Whose identity it copies", `${escapeHtml(shop.shop)}, a real local business`)}
+      ${field("Where checkout money goes", `${escapeHtml(shop.payment)} <span class="mono muted">${escapeHtml(shop.paymentDomain)}</span>`)}
+      ${field("WordPress username", "viethoa24. A username, not a proven name.")}
+      ${field("Registrar", escapeHtml(DATA.registrar))}
+    </dl>
+    ${DRAWER_NOTE}`;
 }
 
-function focusShop(domain: string) {
-  const nodeId = `shop:${domain}`;
-  graphApi?.focusNode(nodeId);
-  location.hash = `shop=${domain}`;
-  document.getElementById("graph")?.scrollIntoView({ behavior: "smooth" });
+function focusShop(domain: string, from?: HTMLElement) {
+  if (from) lastFocus = from;
+  document.getElementById("graph")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  // Setting the hash runs handleDeepLink, which focuses the node and opens the drawer.
+  if (location.hash === `#shop=${domain}`) handleDeepLink();
+  else location.hash = `shop=${domain}`;
 }
 
 function handleDeepLink() {
-  const hash = location.hash;
-  const match = hash.match(/^#shop=(.+)$/);
+  const match = location.hash.match(/^#shop=(.+)$/);
   if (!match) return;
   const domain = decodeURIComponent(match[1]);
   const shop = DATA.shopToPayment.find((s) => s.domain === domain);
   if (!shop) return;
 
+  const keepFocus = lastFocus;
   setTimeout(() => {
     graphApi?.focusNode(`shop:${domain}`);
-    openDrawer({
-      kind: "shop",
-      label: shop.shop,
-      domain: shop.domain,
-      shop,
-    });
-  }, 800);
+    openDrawer({ kind: "shop", label: shop.shop, domain: shop.domain, shop });
+    if (keepFocus) lastFocus = keepFocus;
+  }, 600);
 }
 
-function initScrollReveal() {
+/* ---------- Motion and keyboard ---------- */
+
+function initReveal() {
+  const items = document.querySelectorAll(".reveal");
+  if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
+    items.forEach((el) => el.classList.add("in"));
+    return;
+  }
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("visible");
-          observer.unobserve(entry.target);
-        }
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("in");
+        observer.unobserve(entry.target);
       }
     },
-    { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
+    { threshold: 0.1, rootMargin: "0px 0px -8% 0px" },
   );
-
-  document.querySelectorAll(".reveal, .story-step").forEach((el) => observer.observe(el));
+  items.forEach((el) => observer.observe(el));
 }
 
 function initKeyboard() {
@@ -516,15 +685,45 @@ function initKeyboard() {
       closeDrawer();
       return;
     }
-    if (e.key === "/" && !(e.target instanceof HTMLInputElement)) {
+    const typing =
+      e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "/") {
       e.preventDefault();
-      document.getElementById("shop-search")?.focus();
+      const search = document.getElementById("shop-search");
       document.getElementById("shops")?.scrollIntoView({ behavior: "smooth" });
-    }
-    if (e.key === "g" && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement)) {
+      search?.focus({ preventScroll: true });
+    } else if (e.key === "g") {
       document.getElementById("graph")?.scrollIntoView({ behavior: "smooth" });
     }
   });
+}
+
+/* ---------- Helpers ---------- */
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function setText(id: string, text: string) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+function setHtml(id: string, html: string) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = html;
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function escapeHtml(text: string): string {

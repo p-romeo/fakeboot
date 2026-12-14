@@ -1,5 +1,6 @@
 import { DataSet, Network } from "vis-network/standalone";
 import type { InvestigationData, ShopPayment } from "./data";
+import { KIND_COLORS, SURFACE, TEXT } from "./theme";
 
 export type NodeKind = "operator" | "registrar" | "shop" | "payment";
 
@@ -11,25 +12,18 @@ export interface GraphNodeMeta {
   paymentLabel?: string;
 }
 
-const COLORS = {
-  operator: { bg: "#22c55e", border: "#16a34a", highlight: "#4ade80" },
-  registrar: { bg: "#64748b", border: "#475569", highlight: "#94a3b8" },
-  shop: { bg: "#1877f2", border: "#0d65d9", highlight: "#4599ff" },
-  payment: { bg: "#f97316", border: "#ea580c", highlight: "#fb923c" },
-} as const;
-
 function nodeStyle(kind: NodeKind) {
-  const c = COLORS[kind];
+  const c = KIND_COLORS[kind];
   return {
     color: {
-      background: c.bg,
-      border: c.border,
-      highlight: { background: c.highlight, border: c.bg },
-      hover: { background: c.highlight, border: c.bg },
+      background: c,
+      border: SURFACE,
+      highlight: { background: c, border: TEXT },
+      hover: { background: c, border: TEXT },
     },
-    font: { color: "#f8fafc", face: "Inter, system-ui, sans-serif" },
+    font: { color: TEXT, face: "Geist, system-ui, sans-serif", size: 13, strokeWidth: 4, strokeColor: "#131209" },
     borderWidth: 2,
-    shadow: { enabled: true, color: "rgba(0,0,0,0.45)", size: 8 },
+    borderWidthSelected: 3,
   };
 }
 
@@ -57,7 +51,7 @@ export function buildNetworkGraph(
   nodes.push({
     id: operatorId,
     label: "viethoa24",
-    title: "The operator's software username — appears on every fake site. Not a person's name.",
+    title: "A WordPress username found on the fake sites. A username, not a person's name.",
     size: 28,
     ...nodeStyle("operator"),
   });
@@ -96,7 +90,7 @@ export function buildNetworkGraph(
         from: operatorId,
         to: shopId,
         dashes: [8, 6],
-        color: { color: "#22c55e88", highlight: "#22c55e" },
+        color: { color: `${KIND_COLORS.operator}55`, highlight: KIND_COLORS.operator, hover: KIND_COLORS.operator },
         width: 1,
         arrows: { to: { enabled: true, scaleFactor: 0.5 } },
         title: "runs",
@@ -105,7 +99,7 @@ export function buildNetworkGraph(
         from: registrarId,
         to: shopId,
         dashes: [4, 8],
-        color: { color: "#64748b88", highlight: "#94a3b8" },
+        color: { color: `${KIND_COLORS.registrar}44`, highlight: KIND_COLORS.registrar, hover: KIND_COLORS.registrar },
         width: 1,
         arrows: { to: { enabled: true, scaleFactor: 0.5 } },
         title: "registered via",
@@ -124,7 +118,7 @@ export function buildNetworkGraph(
     nodes.push({
       id: payId,
       label: truncate(payment.label, 18),
-      title: `${payment.label}\n${payment.domain}\nA cash register: where the fake shops' checkout money actually lands`,
+      title: `${payment.label}\n${payment.domain}\nA cash register: where the fake shops' checkout money lands`,
       size: 24,
       ...nodeStyle("payment"),
     });
@@ -136,7 +130,7 @@ export function buildNetworkGraph(
     edges.push({
       from: shopId,
       to: payId,
-      color: { color: "#f97316cc", highlight: "#fb923c" },
+      color: { color: `${KIND_COLORS.payment}bb`, highlight: KIND_COLORS.payment, hover: KIND_COLORS.payment },
       width: 2,
       arrows: { to: { enabled: true, scaleFactor: 0.7 } },
       title: "your money goes here at checkout",

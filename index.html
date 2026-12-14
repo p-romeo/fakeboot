@@ -6,249 +6,176 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Someone cloned real American shoe-repair shops to steal from their customers. Fakeboot is the investigation that followed the money. By Paul Romeo."
+      content="Someone cloned real American shoe repair shops to take their customers' money. Fakeboot is the investigation that followed the money. By Paul Romeo."
     />
-    <meta name="theme-color" content="#0a0e17" />
-    <meta property="og:title" content="Fakeboot — the fake shoe shop investigation" />
-    <meta
-      property="og:description"
-      content="Fourteen fake storefronts impersonating real shoe-repair shops. One shared checkout system behind them. Here's how the money moves."
-    />
+    <meta name="theme-color" content="#131209" />
     <link rel="canonical" href="https://fakeboot.paulromeo.net/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://fakeboot.paulromeo.net/" />
     <meta property="og:site_name" content="Fakeboot" />
+    <meta property="og:title" content="Fakeboot: the fake shoe shop investigation" />
+    <meta
+      property="og:description"
+      content="Fourteen fake storefronts impersonating real shoe repair shops. One shared checkout system behind them. Here is how the money moves."
+    />
     <meta property="og:image" content="https://fakeboot.paulromeo.net/favicon.svg" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Fakeboot — the fake shoe shop investigation" />
+    <meta name="twitter:title" content="Fakeboot: the fake shoe shop investigation" />
     <meta
       name="twitter:description"
-      content="Fourteen fake storefronts impersonating real shoe-repair shops. One shared checkout system behind them. Here's how the money moves."
+      content="Fourteen fake storefronts impersonating real shoe repair shops. One shared checkout system behind them. Here is how the money moves."
     />
-    <title>Fakeboot — the fake shoe shop investigation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+    />
+    <title>Fakeboot: the fake shoe shop investigation</title>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div class="bg-grid" aria-hidden="true"></div>
-    <div class="bg-glow" aria-hidden="true"></div>
 
-    <header class="site-header">
-      <div class="header-inner">
-        <a class="logo" href="#top" aria-label="Fakeboot home">
-          <span class="logo-mark" aria-hidden="true">F</span>
-          <span class="logo-text">Fakeboot</span>
+    <!-- Floating pill navigation. Links are filled in by main.ts from one list. -->
+    <header class="nav-wrap">
+      <nav class="nav-pill" aria-label="Sections">
+        <a class="logo" href="#top" aria-label="Fakeboot, back to top">
+          <span class="logo-mark" aria-hidden="true"></span>
+          <span>Fakeboot</span>
         </a>
-        <nav class="nav-links" aria-label="Sections">
-          <a href="#graph">The network</a>
-          <a href="#shops">Fake shops</a>
-          <a href="#money">Money flow</a>
-          <a href="#maps">Google Maps</a>
-          <a href="#filings">Reported to</a>
-          <a href="#story">How it works</a>
-        </nav>
-      </div>
+        <div class="nav-links" id="nav-links"></div>
+        <button
+          class="nav-toggle"
+          id="nav-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-overlay"
+          aria-label="Open menu"
+        >
+          <span class="bar bar-top"></span>
+          <span class="bar bar-bottom"></span>
+        </button>
+      </nav>
     </header>
+    <div class="nav-overlay" id="nav-overlay" aria-hidden="true">
+      <div class="nav-overlay-links" id="nav-overlay-links"></div>
+    </div>
 
     <main id="main">
       <section class="hero" id="top">
-        <span class="hero-badge">
-          <span class="pulse" aria-hidden="true"></span>
-          An open investigation · public evidence only
-        </span>
-        <h1>Fakeboot</h1>
-        <p class="hero-tagline">
-          Someone cloned real shoe-repair shops to rip off their customers.
-          This is what I found when I followed the money.
-        </p>
-        <div class="hero-counters" id="hero-counters"></div>
-        <p class="hero-meta">
-          Investigated by <strong>Paul Romeo</strong>, an outside researcher ·
-          the real shops are victims, not suspects
-        </p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="#graph">See the network</a>
-          <a class="btn btn-ghost" href="#shops">Meet the fake shops</a>
+        <p class="eyebrow" id="hero-eyebrow"></p>
+        <h1 class="hero-title" id="hero-title"></h1>
+        <p class="hero-sub" id="hero-sub"></p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" id="hero-cta" href="#graph"></a>
+          <span class="hero-updated" id="hero-updated"></span>
         </div>
-        <div class="hero-primer" style="max-width: 640px; margin: 2.5rem auto 0; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1.25rem 1.5rem;">
-          <p style="margin: 0 0 0.75rem; font-size: 1rem; line-height: 1.6;">
-            Here's the scam in three sentences. Someone builds a convincing
-            copy of a real local shoe-repair shop's website — same name, same
-            street address. You find it through Google, it looks legit, you
-            place an order. But when you hit the checkout button, your payment
-            doesn't go to that shop at all: it goes to a completely different
-            website run by whoever built the fakes.
-          </p>
-          <p style="margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--text-muted, #94a3b8);">
-            I call those checkout sites <strong>cash registers</strong> — the
-            place the money actually lands. Fourteen fake shops feed into eight
-            of them, and the registers share fingerprints (same office
-            address, same software) that point back to one operation. The real
-            shops just keep getting angry phone calls about orders they never
-            took.
-          </p>
-        </div>
+        <dl class="stat-row" id="hero-stats"></dl>
+        <p class="hero-byline" id="hero-byline"></p>
       </section>
 
-      <section class="graph-section" id="graph">
-        <span class="section-label">The network</span>
-        <h2>One factory, many storefronts</h2>
-        <p class="section-desc">
-          Every line below is a money trail: which fake shop sends your
-          checkout to which cash register. Drag to move around, scroll to
-          zoom, click anything for details. Blue = fake shops, orange = cash
-          registers, green = the operator's software handle, grey = the
-          domain registrar.
-        </p>
-        <div class="graph-panel reveal">
+      <section class="primer" aria-labelledby="primer-title">
+        <h2 class="visually-hidden" id="primer-title">The scam in three steps</h2>
+        <ol class="primer-steps" id="primer-steps"></ol>
+      </section>
+
+      <section class="tagline" aria-label="Summary">
+        <p class="tagline-text" id="tagline"></p>
+      </section>
+
+      <section class="section" id="graph">
+        <header class="section-head" data-section="graph"></header>
+        <div class="panel graph-panel reveal">
           <div class="graph-toolbar">
-            <span class="graph-hint">Interactive — drag, zoom, click</span>
+            <ul class="legend" id="graph-legend"></ul>
             <div class="graph-controls" aria-label="Graph zoom controls">
-              <button type="button" id="zoom-in" title="Zoom in">+</button>
-              <button type="button" id="zoom-out" title="Zoom out">−</button>
-              <button type="button" id="zoom-fit" title="Fit to view">◎</button>
+              <button type="button" class="icon-btn" id="zoom-in" aria-label="Zoom in"></button>
+              <button type="button" class="icon-btn" id="zoom-out" aria-label="Zoom out"></button>
+              <button type="button" class="icon-btn" id="zoom-fit" aria-label="Fit to view"></button>
             </div>
           </div>
-          <div id="network-graph" role="img" aria-label="Network graph of fake shops and payment hosts"></div>
-          <div class="graph-legend">
-            <span class="legend-item">
-              <span class="legend-dot" style="background: #1877f2"></span>
-              Fake shop (stolen identity)
-            </span>
-            <span class="legend-item">
-              <span class="legend-dot" style="background: #f97316"></span>
-              Cash register (takes the money)
-            </span>
-            <span class="legend-item">
-              <span class="legend-dot" style="background: #22c55e"></span>
-              Operator's username
-            </span>
-            <span class="legend-item">
-              <span class="legend-dot" style="background: #64748b"></span>
-              Where fakes were bought
-            </span>
-            <span class="legend-item">
-              <span class="legend-line" style="color: #f97316"></span>
-              Money trail
-            </span>
-          </div>
+          <div
+            id="network-graph"
+            role="img"
+            aria-label="Network graph of fake shops and the payment websites their checkouts use"
+          ></div>
         </div>
       </section>
 
-      <section id="shops">
-        <span class="section-label">Fake shops</span>
-        <h2>The fourteen storefronts</h2>
-        <p class="section-desc">
-          Each of these websites pretends to be a real, trusted local shop.
-          Search by name or filter by where their checkout money goes.
-          Click a card to see it on the network map above.
-        </p>
+      <section class="section" id="shops">
+        <header class="section-head" data-section="shops"></header>
         <div class="explorer-controls reveal">
-          <input
-            class="search-input"
-            id="shop-search"
-            type="search"
-            placeholder="Search a shop name or domain… (press / to search)"
-            aria-label="Search shops"
-          />
-          <div class="filter-chips" id="filter-chips"></div>
+          <label class="search">
+            <span class="search-icon" id="search-icon" aria-hidden="true"></span>
+            <input
+              id="shop-search"
+              type="search"
+              placeholder="Search a shop name or domain"
+              aria-label="Search shops"
+            />
+            <kbd aria-hidden="true">/</kbd>
+          </label>
+          <div class="chips" id="filter-chips" role="group" aria-label="Filter by cash register"></div>
         </div>
+        <p class="result-count" id="result-count" aria-live="polite"></p>
         <div class="shop-grid" id="shop-grid"></div>
       </section>
 
-      <section id="money">
-        <span class="section-label">Money flow</span>
-        <h2>Where your money actually goes</h2>
-        <p class="section-desc">
-          You think you're paying the corner shoe shop. At checkout, the
-          payment box actually loads from one of these eight outside
-          websites — the cash registers. Grouped below by register, so you
-          can see which fakes share the same till.
-        </p>
-        <div class="money-grid" id="money-flow"></div>
+      <section class="section" id="money">
+        <header class="section-head" data-section="money"></header>
+        <div class="money-list" id="money-flow"></div>
       </section>
 
-      <section id="maps">
-        <span class="section-label">Google Maps</span>
-        <h2>How the fakes find their victims</h2>
-        <p class="section-desc">
-          The nastiest part: on Google Maps, the real shops' own listings
-          have been edited to point at the fake websites. You look up a
-          cobbler you trust, Maps hands you the impostor. I've filed
-          corrections for the confirmed ones; the rest are documented
-          below as evidence.
-        </p>
+      <section class="section" id="maps">
+        <header class="section-head" data-section="maps"></header>
         <div class="maps-grid" id="maps-grid"></div>
-        <p class="maps-note reveal">
-          Correction requests submitted for <strong>National Shoe Services</strong>,
-          <strong>Chicago Cobblers Dynasty</strong>, <strong>Nu-Way Shoe Repair</strong>,
-          and <strong>Verona Leather Shoe</strong>. The rest are parked until
-          Google acts on the first batch — the fake links stay documented here
-          either way, because a dead link on a real shop's listing still
-          confuses customers.
-        </p>
+        <p class="note reveal" id="maps-note"></p>
       </section>
 
-      <section id="filings">
-        <span class="section-label">Reported to</span>
-        <h2>Who's been told, and who's done what</h2>
-        <p class="section-desc">
-          I've reported this operation to every relevant platform and agency.
-          Here's the honest scoreboard — including the ones where I'm still
-          locked out of the reporting form.
-        </p>
-        <div class="filings-board" id="filings-board"></div>
+      <section class="section" id="filings">
+        <header class="section-head" data-section="filings"></header>
+        <div class="filings-summary reveal" id="filings-summary"></div>
+        <div class="panel filings-table reveal" id="filings-board"></div>
       </section>
 
-      <section id="story">
-        <span class="section-label">How it works</span>
-        <h2>The anatomy of the scam</h2>
-        <p class="section-desc">
-          From cloning a shop to taking your money — the whole pipeline,
-          step by step.
-        </p>
-        <div class="story-timeline" id="story-timeline"></div>
+      <section class="section" id="story">
+        <header class="section-head" data-section="story"></header>
+        <ol class="timeline" id="story-timeline"></ol>
+      </section>
+
+      <section class="section" id="method">
+        <header class="section-head" data-section="method"></header>
+        <div class="method-grid">
+          <div class="panel reveal">
+            <h3 class="panel-title">What this is built on</h3>
+            <ul class="tick-list" id="method-notes"></ul>
+          </div>
+          <div class="panel reveal">
+            <h3 class="panel-title">What this does not claim</h3>
+            <ul class="tick-list caution" id="method-caveats"></ul>
+          </div>
+        </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <p>
-        <strong>Fakeboot</strong> — an independent investigation by
-        <a href="https://paulromeo.net">Paul Romeo</a>. Built on public
-        evidence only: domain records, archived pages, and Google's own
-        ad-transparency data.
-      </p>
-      <ul class="notes-list" id="footer-notes"></ul>
-      <p style="margin-top: 1.5rem; opacity: 0.6">
-        No individual has been named as an operator, because the evidence
-        doesn't reach that far yet. The real shops named in this investigation
-        are victims, not suspects.
-      </p>
+      <div class="footer-inner">
+        <p>
+          <strong>Fakeboot</strong> is an independent investigation by
+          <a href="https://paulromeo.net">Paul Romeo</a>.
+        </p>
+        <a class="footer-top" href="#top">Back to top</a>
+      </div>
     </footer>
 
     <div class="drawer-overlay" id="drawer-overlay" aria-hidden="true"></div>
-    <aside
-      class="drawer"
-      id="detail-drawer"
-      aria-hidden="true"
-      aria-label="Node details"
-    >
+    <aside class="drawer" id="detail-drawer" aria-hidden="true" aria-label="Details">
       <div class="drawer-header">
-        <span style="font-weight: 600; color: var(--text-muted)">Details</span>
-        <button
-          class="drawer-close"
-          id="drawer-close"
-          type="button"
-          aria-label="Close details"
-        >
-          ×
-        </button>
+        <span class="drawer-heading">Details</span>
+        <button class="icon-btn" id="drawer-close" type="button" aria-label="Close details"></button>
       </div>
       <div class="drawer-body" id="drawer-content"></div>
     </aside>
-
-    <div class="kbd-hint" aria-hidden="true">
-      <kbd>/</kbd> search · <kbd>g</kbd> graph · <kbd>Esc</kbd> close
-    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
