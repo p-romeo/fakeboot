@@ -31,9 +31,12 @@ status, and a plain-English narrative).
 index.html              # HTML shell; Vite entry
 src/
   data.ts               # Canonical investigation data + helper functions
+  content.ts            # Narrative copy (headlines, step text) kept apart from data and layout
+  theme.ts              # Light/dark theme switch; reads design tokens for the graph
+  icons.ts              # Lucide icons inlined at build time
   graph.ts              # vis-network graph construction
   main.ts               # App bootstrap, renders every panel, drawer, deep links
-  style.css             # All styling
+  style.css             # All styling, built on the Paul Romeo design system tokens
   vite-env.d.ts
 public/favicon.svg      # Static asset copied into dist/
 worker.js               # Cloudflare Worker entry (serves dist/ + a /mcp stub)

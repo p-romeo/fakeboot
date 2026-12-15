@@ -1,5 +1,6 @@
 import { DataSet, Network } from "vis-network/standalone";
-import type { InvestigationData, ShopPayment } from "./data";
+import { isActive, type InvestigationData, type PaymentHost, type ShopPayment } from "./data";
+import { graphColors, type GraphColors } from "./theme";
 
 export type NodeKind = "operator" | "registrar" | "shop" | "payment";
 
@@ -8,28 +9,55 @@ export interface GraphNodeMeta {
   label: string;
   domain?: string;
   shop?: ShopPayment;
-  paymentLabel?: string;
+  payment?: PaymentHost;
 }
 
-const COLORS = {
-  operator: { bg: "#22c55e", border: "#16a34a", highlight: "#4ade80" },
-  registrar: { bg: "#64748b", border: "#475569", highlight: "#94a3b8" },
-  shop: { bg: "#1877f2", border: "#0d65d9", highlight: "#4599ff" },
-  payment: { bg: "#f97316", border: "#ea580c", highlight: "#fb923c" },
-} as const;
+/**
+ * Each kind gets its own shape, so the graph never relies on color alone.
+ * Color follows the design system: cash registers carry the one accent,
+ * everything else is neutral.
+ */
+export const KIND_SHAPES: Record<NodeKind, string> = {
+  shop: "square",
+  payment: "diamond",
+  operator: "triangle",
+  registrar: "hexagon",
+};
 
-function nodeStyle(kind: NodeKind) {
-  const c = COLORS[kind];
+function kindColor(kind: NodeKind, c: GraphColors): string {
+  switch (kind) {
+    case "payment":
+      return c.accent;
+    case "operator":
+      return c.ink;
+    case "registrar":
+      return c.borderStrong;
+    case "shop":
+      return c.inkMuted;
+  }
+}
+
+/** Active domains are filled; offline ones are drawn hollow. */
+function nodeStyle(kind: NodeKind, active: boolean, c: GraphColors) {
+  const color = kindColor(kind, c);
+  const fill = active ? color : c.bg;
   return {
+    shape: KIND_SHAPES[kind],
     color: {
-      background: c.bg,
-      border: c.border,
-      highlight: { background: c.highlight, border: c.bg },
-      hover: { background: c.highlight, border: c.bg },
+      background: fill,
+      border: color,
+      highlight: { background: fill, border: c.ink },
+      hover: { background: fill, border: c.ink },
     },
-    font: { color: "#f8fafc", face: "Inter, system-ui, sans-serif" },
+    font: {
+      color: active ? c.ink : c.inkMuted,
+      face: '"IBM Plex Sans", system-ui, sans-serif',
+      size: 13,
+      strokeWidth: 4,
+      strokeColor: c.bg,
+    },
     borderWidth: 2,
-    shadow: { enabled: true, color: "rgba(0,0,0,0.45)", size: 8 },
+    borderWidthSelected: 3,
   };
 }
 
@@ -45,116 +73,101 @@ export function buildNetworkGraph(
   data: InvestigationData,
   onSelect: (meta: GraphNodeMeta | null) => void,
 ): NetworkGraph {
+  const c = graphColors();
   const nodeMeta = new Map<string, GraphNodeMeta>();
   const nodes: Array<Record<string, unknown>> = [];
   const edges: Array<Record<string, unknown>> = [];
+  const handle = data.operatorHandle.split(" ")[0];
+  const seen = new Set(data.operatorSeenOn);
 
   const operatorId = "operator";
-  nodeMeta.set(operatorId, {
-    kind: "operator",
-    label: "viethoa24",
-  });
+  nodeMeta.set(operatorId, { kind: "operator", label: handle });
   nodes.push({
     id: operatorId,
-    label: "viethoa24",
-    title: "The operator's software username — appears on every fake site. Not a person's name.",
-    size: 28,
-    ...nodeStyle("operator"),
+    label: handle,
+    title: "A WordPress username found on the network's sites. A username, not a person's name.",
+    size: 22,
+    ...nodeStyle("operator", true, c),
   });
 
   const registrarId = "registrar";
-  nodeMeta.set(registrarId, {
-    kind: "registrar",
-    label: data.registrar,
-  });
+  nodeMeta.set(registrarId, { kind: "registrar", label: data.registrar });
   nodes.push({
     id: registrarId,
     label: data.registrar,
-    title: "The company where the fake domains were bought",
-    size: 22,
-    ...nodeStyle("registrar"),
+    title: "The company where every domain in the network was bought",
+    size: 18,
+    ...nodeStyle("registrar", true, c),
+  });
+
+  const operatorEdge = (to: string) => ({
+    from: operatorId,
+    to,
+    dashes: [6, 6],
+    color: { color: c.inkMuted, opacity: 0.45, highlight: c.ink, hover: c.ink },
+    width: 1,
+    arrows: { to: { enabled: true, scaleFactor: 0.4 } },
+    title: "username seen here",
   });
 
   for (const shop of data.shopToPayment) {
-    const shopId = `shop:${shop.domain}`;
-    nodeMeta.set(shopId, {
-      kind: "shop",
-      label: shop.shop,
-      domain: shop.domain,
-      shop,
-    });
+    const id = `shop:${shop.domain}`;
+    const active = isActive(shop.status);
+    nodeMeta.set(id, { kind: "shop", label: shop.shop, domain: shop.domain, shop });
     nodes.push({
-      id: shopId,
+      id,
       label: truncate(shop.shop, 22),
-      title: `${shop.shop}\n${shop.domain}`,
-      size: 18,
-      ...nodeStyle("shop"),
+      title: `${shop.shop}\n${shop.domain}\n${active ? "Online" : "Offline"}`,
+      size: 12,
+      ...nodeStyle("shop", active, c),
     });
-
-    edges.push(
-      {
-        from: operatorId,
-        to: shopId,
-        dashes: [8, 6],
-        color: { color: "#22c55e88", highlight: "#22c55e" },
-        width: 1,
-        arrows: { to: { enabled: true, scaleFactor: 0.5 } },
-        title: "runs",
-      },
-      {
-        from: registrarId,
-        to: shopId,
-        dashes: [4, 8],
-        color: { color: "#64748b88", highlight: "#94a3b8" },
-        width: 1,
-        arrows: { to: { enabled: true, scaleFactor: 0.5 } },
-        title: "registered via",
-      },
-    );
+    edges.push({
+      from: registrarId,
+      to: id,
+      dashes: [2, 6],
+      color: { color: c.borderStrong, opacity: 0.4, highlight: c.ink, hover: c.ink },
+      width: 1,
+      title: "registered at",
+    });
+    // The original 14 shoe repair shops were recorded with the username at
+    // launch; newer domains only where it was seen directly.
+    if (!shop.added || seen.has(shop.domain)) edges.push(operatorEdge(id));
   }
 
   for (const payment of data.payments) {
-    const payId = `payment:${payment.label}`;
-    nodeMeta.set(payId, {
-      kind: "payment",
-      label: payment.label,
-      domain: payment.domain,
-      paymentLabel: payment.label,
-    });
+    const id = `payment:${payment.label}`;
+    const active = isActive(payment.status);
+    nodeMeta.set(id, { kind: "payment", label: payment.label, domain: payment.domain, payment });
     nodes.push({
-      id: payId,
+      id,
       label: truncate(payment.label, 18),
-      title: `${payment.label}\n${payment.domain}\nA cash register: where the fake shops' checkout money actually lands`,
-      size: 24,
-      ...nodeStyle("payment"),
+      title: `${payment.label}\n${payment.domain}\n${active ? "Online" : "Offline"}`,
+      size: 16,
+      ...nodeStyle("payment", active, c),
     });
+    if (seen.has(payment.domain)) edges.push(operatorEdge(id));
   }
 
   for (const shop of data.shopToPayment) {
-    const shopId = `shop:${shop.domain}`;
-    const payId = `payment:${shop.payment}`;
     edges.push({
-      from: shopId,
-      to: payId,
-      color: { color: "#f97316cc", highlight: "#fb923c" },
+      from: `shop:${shop.domain}`,
+      to: `payment:${shop.payment}`,
+      color: { color: c.accent, opacity: 0.85, highlight: c.accent, hover: c.accent },
       width: 2,
-      arrows: { to: { enabled: true, scaleFactor: 0.7 } },
-      title: "your money goes here at checkout",
-      smooth: { type: "curvedCW", roundness: 0.15 },
+      arrows: { to: { enabled: true, scaleFactor: 0.6 } },
+      title: "checkout money goes here",
+      smooth: { enabled: true, type: "curvedCW", roundness: 0.15 },
     });
   }
 
   const network = new Network(
     container,
-    {
-      nodes: new DataSet(nodes),
-      edges: new DataSet(edges),
-    },
+    { nodes: new DataSet(nodes), edges: new DataSet(edges) },
     {
       autoResize: true,
       physics: {
         enabled: true,
-        stabilization: { iterations: 180, fit: true },
+        stabilization: { iterations: 200, fit: true },
         barnesHut: {
           gravitationalConstant: -5200,
           centralGravity: 0.25,
@@ -170,16 +183,8 @@ export function buildNetworkGraph(
         keyboard: { enabled: true, bindToWindow: false },
         multiselect: false,
       },
-      layout: {
-        improvedLayout: true,
-      },
-      nodes: {
-        shape: "dot",
-        scaling: { min: 12, max: 32 },
-      },
-      edges: {
-        smooth: { enabled: true, type: "dynamic", roundness: 0.5 },
-      },
+      layout: { improvedLayout: true, randomSeed: 7 },
+      edges: { smooth: { enabled: true, type: "dynamic", roundness: 0.5 } },
     },
   );
 
@@ -188,8 +193,7 @@ export function buildNetworkGraph(
       onSelect(null);
       return;
     }
-    const meta = nodeMeta.get(String(params.nodes[0]));
-    onSelect(meta ?? null);
+    onSelect(nodeMeta.get(String(params.nodes[0])) ?? null);
   });
 
   network.once("stabilizationIterationsDone", () => {
@@ -198,20 +202,12 @@ export function buildNetworkGraph(
 
   const focusNode = (id: string) => {
     network.selectNodes([id]);
-    network.focus(id, {
-      scale: 1.15,
-      animation: { duration: 600, easingFunction: "easeInOutQuad" },
-    });
+    network.focus(id, { scale: 1.15, animation: { duration: 200, easingFunction: "easeOutQuad" } });
     const meta = nodeMeta.get(id);
     if (meta) onSelect(meta);
   };
 
-  return {
-    network,
-    nodeMeta,
-    focusNode,
-    destroy: () => network.destroy(),
-  };
+  return { network, nodeMeta, focusNode, destroy: () => network.destroy() };
 }
 
 function truncate(text: string, max: number): string {
