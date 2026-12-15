@@ -1,5 +1,7 @@
 {
   "name": "fakeboot",
+  // Deploy to the Paul Romeo account. The wrangler login can see more than one.
+  "account_id": "476e8329138105128be1c7698eb79d16",
   "main": "worker.js",
   "compatibility_date": "2026-09-04",
   "workers_dev": true,
