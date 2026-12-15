@@ -15,7 +15,7 @@
     "wrangler": "^4.14.0"
   },
   "dependencies": {
-    "@phosphor-icons/core": "^2.1.1",
+    "lucide-static": "^1.92.0",
     "vis-data": "^7.1.9",
     "vis-network": "^9.1.9"
   }

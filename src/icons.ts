@@ -1,45 +1,49 @@
-// Phosphor icons (MIT), inlined at build time as SVG strings. They use
-// fill="currentColor", so CSS color controls them.
-import arrowRight from "@phosphor-icons/core/assets/regular/arrow-right.svg?raw";
-import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw";
-import xCircle from "@phosphor-icons/core/assets/regular/x-circle.svg?raw";
-import pauseCircle from "@phosphor-icons/core/assets/regular/pause-circle.svg?raw";
-import paperPlane from "@phosphor-icons/core/assets/regular/paper-plane-tilt.svg?raw";
-import magnifier from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
-import plus from "@phosphor-icons/core/assets/regular/plus.svg?raw";
-import minus from "@phosphor-icons/core/assets/regular/minus.svg?raw";
-import cornersOut from "@phosphor-icons/core/assets/regular/corners-out.svg?raw";
-import close from "@phosphor-icons/core/assets/regular/x.svg?raw";
-import storefront from "@phosphor-icons/core/assets/regular/storefront.svg?raw";
-import cashRegister from "@phosphor-icons/core/assets/regular/cash-register.svg?raw";
-import mapPin from "@phosphor-icons/core/assets/regular/map-pin.svg?raw";
-import fingerprint from "@phosphor-icons/core/assets/regular/fingerprint.svg?raw";
-import globe from "@phosphor-icons/core/assets/regular/globe.svg?raw";
-import sealCheck from "@phosphor-icons/core/assets/regular/seal-check.svg?raw";
-import warning from "@phosphor-icons/core/assets/regular/warning.svg?raw";
+// Lucide icons (ISC), inlined at build time. The design system calls for one
+// outline set at a 1.5px stroke, colored with currentColor.
+import arrowRight from "lucide-static/icons/arrow-right.svg?raw";
+import circleCheck from "lucide-static/icons/circle-check.svg?raw";
+import circleX from "lucide-static/icons/circle-x.svg?raw";
+import circlePause from "lucide-static/icons/circle-pause.svg?raw";
+import send from "lucide-static/icons/send.svg?raw";
+import search from "lucide-static/icons/search.svg?raw";
+import plus from "lucide-static/icons/plus.svg?raw";
+import minus from "lucide-static/icons/minus.svg?raw";
+import maximize from "lucide-static/icons/maximize.svg?raw";
+import close from "lucide-static/icons/x.svg?raw";
+import store from "lucide-static/icons/store.svg?raw";
+import banknote from "lucide-static/icons/banknote.svg?raw";
+import mapPin from "lucide-static/icons/map-pin.svg?raw";
+import alert from "lucide-static/icons/triangle-alert.svg?raw";
+import badgeCheck from "lucide-static/icons/badge-check.svg?raw";
+import sun from "lucide-static/icons/sun.svg?raw";
+import moon from "lucide-static/icons/moon.svg?raw";
 
 export const ICONS = {
   arrowRight,
-  checkCircle,
-  xCircle,
-  pauseCircle,
-  paperPlane,
-  magnifier,
+  circleCheck,
+  circleX,
+  circlePause,
+  send,
+  search,
   plus,
   minus,
-  cornersOut,
+  maximize,
   close,
-  storefront,
-  cashRegister,
+  store,
+  banknote,
   mapPin,
-  fingerprint,
-  globe,
-  sealCheck,
-  warning,
+  alert,
+  badgeCheck,
+  sun,
+  moon,
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
 export function icon(name: IconName, className = "icon"): string {
-  return ICONS[name].replace("<svg ", `<svg class="${className}" aria-hidden="true" focusable="false" `);
+  return ICONS[name]
+    .replace(/<!--[\s\S]*?-->\s*/, "")
+    .replace(/class="[^"]*"/, `class="${className}" aria-hidden="true" focusable="false"`)
+    .replace(/stroke-width="2"/, 'stroke-width="1.5"')
+    .replace(/\s*width="24"\s*height="24"/, "");
 }

@@ -2,22 +2,38 @@
 // data.ts; this file holds the words around them, so a data update never needs
 // a layout change and a copy edit never needs to touch main.ts.
 //
-// House style: plain English, short sentences, no hyphens or dashes inside
-// sentences. Shop and domain names keep their real spelling.
+// House style (Paul Romeo design system): concise and neutral, sentence case,
+// hyphens only, no em dashes, no exclamation marks, exact numbers.
 
-import type { InvestigationData } from "./data";
+import { isActive, type InvestigationData } from "./data";
 
 export interface Step {
   title: string;
   body: string;
 }
 
-export function heroCopy(d: InvestigationData) {
+export function counts(d: InvestigationData) {
+  const shops = d.shopToPayment;
+  const all = [...shops.map((s) => s.status), ...d.payments.map((p) => p.status)];
   return {
-    eyebrow: "Case file · open investigation",
-    // Each array item renders on its own line on wide screens.
-    headline: ["Real shoe repair shops,", "cloned to take", "their customers' money."],
-    sub: `I followed the checkout button. ${spellCount(d.lockedShops, true)} fake storefronts send their payments to ${spellCount(d.payments.length)} outside websites, and the clues point to one operation behind all of them.`,
+    storefronts: shops.length,
+    impersonations: shops.filter((s) => s.kind === "impersonation").length,
+    fronts: shops.filter((s) => s.kind === "front").length,
+    registers: d.payments.length,
+    domains: all.length,
+    online: all.filter(isActive).length,
+    newDomains:
+      shops.filter((s) => s.added === d.lastRecheck).length +
+      d.payments.filter((p) => p.added === d.lastRecheck).length,
+  };
+}
+
+export function heroCopy(d: InvestigationData) {
+  const n = counts(d);
+  return {
+    eyebrow: "Open investigation",
+    headline: "Real shops, cloned to take their customers' money.",
+    sub: `I followed the checkout button. ${spellCount(n.storefronts, true)} fake storefronts send their payments to ${spellCount(n.registers)} outside websites, and the clues point to one operation behind all of them. Most of the copies are local shoe repair shops.`,
     cta: "See the network",
     byline: "Investigated by Paul Romeo, an outside researcher. The real shops are victims, not suspects.",
   };
@@ -27,7 +43,7 @@ export function primerSteps(d: InvestigationData): Step[] {
   return [
     {
       title: "Copy a real shop",
-      body: "The operators build a website that looks like a real, trusted local shoe repair shop. Same name, same street address.",
+      body: "The operators build a website that looks like a real, trusted local shop. Same name, same street address.",
     },
     {
       title: "Get found through Google",
@@ -35,31 +51,31 @@ export function primerSteps(d: InvestigationData): Step[] {
     },
     {
       title: "Take the money somewhere else",
-      body: `At checkout the payment form loads from a different website. I call these sites cash registers. There are ${spellCount(d.payments.length)} of them.`,
+      body: `At checkout, the payment runs on a different website. I call these sites cash registers. There are ${spellCount(d.payments.length)} of them.`,
     },
   ];
 }
 
-export const tagline = [
-  "The shop name is a costume.",
-  "The cash register is where your money lands.",
-];
-
 export const sectionCopy = {
+  latest: {
+    label: "Latest findings",
+    title: "What the December recheck found",
+    desc: "Every domain was checked again against live registry records and the live sites. Each finding is marked as evidence, read directly from a record or page, or inference, my reading of it.",
+  },
   graph: {
     label: "The network",
     title: "One operation, many storefronts",
-    desc: "Each orange line is a money trail from a fake shop to the cash register its checkout uses. Drag to move, scroll to zoom, and select any dot for details.",
+    desc: "Red lines are money trails from a fake shop to the cash register its checkout uses. Filled shapes are still online; hollow shapes are offline. Drag to move, scroll to zoom, and select any shape for details.",
   },
   shops: {
     label: "Fake shops",
     title: "The storefronts",
-    desc: "Each of these websites pretends to be a real local shop. Search by name, or filter by the cash register that takes its payments. Select a shop to find it on the network.",
+    desc: "Each of these websites poses as a shop. Most copy a real local business. Two are generic clothing stores that only exist to pass checkout to a cash register.",
   },
   money: {
     label: "Money flow",
     title: "Where your money actually goes",
-    desc: "You think you are paying the corner shoe shop. At checkout, the payment box loads from one of these outside websites instead. Here they are, with the fake shops that share each one.",
+    desc: "You think you are paying the shop on the screen. At checkout, the payment runs on one of these outside websites instead.",
   },
   maps: {
     label: "Google Maps",
@@ -80,20 +96,31 @@ export const sectionCopy = {
   method: {
     label: "Method",
     title: "How this was put together",
-    desc: "Everything here comes from public records: domain registration data, archived web pages, and Google's own ad transparency data.",
+    desc: "Everything here comes from public records: live registry data, the live sites and their public WordPress data, archived pages, and Google's ad transparency data.",
   },
+};
+
+export const handoff = {
+  title: "How the checkout handoff works",
+  steps: [
+    { label: "You see", body: "A shop page, for example a cobbler or a clothing store." },
+    { label: "The page loads", body: "The cash register's address with ?paypal_checkout=1, in the background." },
+    { label: "PayPal sees", body: "The cash register's own merchant account. Never the shop you saw." },
+  ],
+  note: "The cash registers run a WordPress plugin named mecom-paypal-payment-proxy. No public plugin has that name. That the plugin moves the payment onto the cash register's account is my inference from what the pages load.",
 };
 
 export function storySteps(d: InvestigationData): Step[] {
   const handle = d.operatorHandle.split(" ")[0];
+  const n = counts(d);
   return [
     {
       title: "Steal a shop's identity",
-      body: `The operators pick a real local shoe repair shop with years of good reviews and build a copy of its website. Same name, same street address, a similar logo. To a customer it looks like the real thing. ${spellCount(d.lockedShops, true)} of these copies are confirmed so far.`,
+      body: `The operators pick a real local shop with years of good reviews and build a copy of its website. Same name, same street address, a similar logo. To a customer it looks like the real thing. ${spellCount(n.impersonations, true)} of these copies are confirmed so far, most of them shoe repair shops.`,
     },
     {
       title: "Register the fakes in one batch",
-      body: `The fake domains were not bought one at a time. A batch was registered through ${d.registrar} within about forty seconds. That is the signature of a script, not a coincidence.`,
+      body: `The fake domains were not bought one at a time. Fourteen were registered through ${d.registrar} within 39 seconds. That is the signature of a script, not a coincidence.`,
     },
     {
       title: "Let Google deliver the customers",
@@ -101,19 +128,19 @@ export function storySteps(d: InvestigationData): Step[] {
     },
     {
       title: "Send checkout somewhere else",
-      body: `When you select buy, the payment form does not belong to the fake shop. It loads from one of ${spellCount(d.payments.length)} separate websites, the cash registers. The money moves through PayPal accounts connected to those registers.`,
+      body: `When you select buy, the payment does not run on the fake shop. It runs on one of ${spellCount(d.payments.length)} separate websites, the cash registers, through their own PayPal accounts. PayPal sees a plain clothing shop, not the cobbler you thought you were paying.`,
     },
     {
       title: "Swap the register, keep the scam",
-      body: "When a cash register is reported, the operators do not shut down. They swap it. One fake shop moved its checkout to a brand new register in a single day. The storefront stays up and customers never notice.",
+      body: "When a cash register is reported, the operators do not shut down. They swap it. One fake shop moved its checkout to a brand new register in a single day. In December, a cash register that had been taken offline was renewed by its owner and put back on the network's servers.",
     },
     {
       title: "The fingerprints they left",
-      body: `The fake sites run WordPress under the same admin username, "${handle}". Six of the eight cash registers publish the same Hong Kong office address. A username is not a person's name, and a shared office building does not prove ownership. Taken together, the pattern points to one operation.`,
+      body: `The same WordPress username, "${handle}", appears on shops and cash registers alike. Most of the cash registers publish the same Hong Kong office address. A username is not a person's name, and a shared office building does not prove ownership. Taken together, the pattern points to one operation.`,
     },
     {
       title: "The fight so far",
-      body: "Reports are in with the domain registrar, the FTC and Google Ads. Some fake storefronts are already offline at the registrar level. The cash registers are harder: they are separate businesses in another country, and some report forms need phone verification or logins I do not have. This investigation stays open.",
+      body: `Reports are in with the domain registrar, the FTC and Google Ads, and most of the original domains are now offline. ${spellCount(n.online, true)} domains are still online, including new ones found in December. Some report forms need phone verification or logins I do not have. This investigation stays open.`,
     },
   ];
 }
@@ -122,6 +149,7 @@ export const caveats = [
   "No person has been named as an operator. The evidence does not reach that far yet.",
   "The real shops named here are victims, not suspects.",
   "A software username is a clue, not an identity.",
+  "Findings marked inference are my reading of the evidence, not a proven fact.",
 ];
 
 const WORDS = [
@@ -130,7 +158,7 @@ const WORDS = [
   "seventeen", "eighteen", "nineteen", "twenty",
 ];
 
-/** Spell small numbers as words, per editorial style. */
+/** Spell small numbers as words in running prose. */
 export function spellCount(n: number, capitalize = false): string {
   const w = WORDS[n] ?? String(n);
   return capitalize ? w.charAt(0).toUpperCase() + w.slice(1) : w;

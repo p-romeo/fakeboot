@@ -1,12 +1,55 @@
-// Colors for the four kinds of thing on the page. The graph, the legend and
-// the CSS all read from here (CSS mirrors these as custom properties).
-export const KIND_COLORS = {
-  shop: "#5B95F5",
-  payment: "#F5873A",
-  operator: "#4CC38A",
-  registrar: "#9B9B9B",
-} as const;
+// Reads the design system tokens from CSS at runtime, so the graph matches
+// whichever theme (light or dark) is active. style.css is the source of truth.
 
-export const TEXT = "#EDEDED";
-export const TEXT_MUTED = "#9B9B9B";
-export const SURFACE = "#1F1F1F";
+export type ThemeName = "light" | "dark";
+
+export interface GraphColors {
+  bg: string;
+  surface: string;
+  ink: string;
+  inkMuted: string;
+  accent: string;
+  border: string;
+  borderStrong: string;
+}
+
+export function graphColors(): GraphColors {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string) => css.getPropertyValue(name).trim();
+  return {
+    bg: v("--bg"),
+    surface: v("--surface"),
+    ink: v("--ink"),
+    inkMuted: v("--ink-muted"),
+    accent: v("--accent"),
+    border: v("--border"),
+    borderStrong: v("--border-strong"),
+  };
+}
+
+const STORAGE_KEY = "fakeboot-theme";
+
+export function currentTheme(): ThemeName {
+  const set = document.documentElement.dataset.theme;
+  if (set === "light" || set === "dark") return set;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+export function setTheme(theme: ThemeName) {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // Storage can be blocked; the choice then lasts for this visit only.
+  }
+}
+
+/** Apply a saved choice before first paint. Called from main.ts at startup. */
+export function restoreTheme() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch {
+    // Ignore: fall back to the system setting.
+  }
+}
